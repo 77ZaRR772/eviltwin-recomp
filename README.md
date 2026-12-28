@@ -17,8 +17,18 @@ with its files), out of which it unpacks the game once. For spoken dialogue it l
 
 With [RecompLauncher](https://recomplauncher.com): add the game and point out your copy.
 
-A few music tracks the levels ask for are not on the discs; another track of the game plays
-instead. If you have them, put them in a folder `musics` next to the program.
+### Music tracks you can add yourself
+
+The levels ask for four tracks that are not on the discs, and they are not in this download. The
+game works without them: another track of the game plays instead. If you have them, make a folder
+`musics` next to `eviltwin_modern.exe` and put them in it under exactly these names:
+
+| File in `musics` | Plays instead when it is missing |
+|--|--|
+| `LA GRANDE PEUR (8 db).mp3` | `LA GRANDE PEUR.mp3` |
+| `LA TOUR 2.mp3` | `LA TOUR 1.mp3` |
+| `JINGLE.mp3` | `JINGLE (11db).mp3` |
+| `EN PLEIN CIEL.mp3` | `THEME DES VOLANTS (6 db).mp3` |
 
 ## What it adds
 
