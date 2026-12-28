@@ -1,8 +1,8 @@
 # Findings about the original
 
 Examined: `EvilTwin.exe`, 1,495,040 bytes,
-SHA-256 `8edfc934bf594ab3a9e2754d9cfb8b6d931b0d5e17a348b9f6608829c4df4f5d`. This is a
-modified no-CD version of the patched English release. Addresses apply to this file only.
+SHA-256 `8edfc934bf594ab3a9e2754d9cfb8b6d931b0d5e17a348b9f6608829c4df4f5d`,
+from the patched English release. Addresses apply to this file only.
 
 **Certainty:** *confirmed* = read in the code or emulated; *derived* = likely
 interpretation; *external* = from the source of [AlphaYellow's widescreen fix](https://github.com/alphayellow1/AlphaYellowWidescreenFixes) (MIT).
