@@ -142,6 +142,8 @@ private:
     Vec3 shove_;
     bool blows_ = false, blowing_ = false, shotDone_ = false;
     bool shoots_ = false, canRespawn_ = false, flies_ = false, floats_ = false;
+    int respawns_ = 0, maxRespawns_ = 5;  // how often it came back, and may
+    void revive();                        // as activate(), but keeps count
     Vec3 start_, startDirection_, home_, wanderCentre_, hand_;
     std::vector<Sight> melee_, shoot_, see_;
     std::vector<Milestone> path_;

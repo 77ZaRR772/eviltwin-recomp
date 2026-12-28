@@ -21,7 +21,7 @@ enum : std::uint32_t {
 };
 // Bits of the last word of "ape6".
 enum : std::uint32_t {
-    kSlowTurn = 0x8, kOnPath = 0x20, kSleeps = 0x4000, kFree = 0x10000, kNoJoce = 0x80000, kNoVince = 0x100000,
+    kSlowTurn = 0x8, kOnPath = 0x20, kFewRespawns = 0x400, kSleeps = 0x4000, kFree = 0x10000, kNoJoce = 0x80000, kNoVince = 0x100000,
     kNoShock = 0x200000, kNoTouch = 0x400000, kNoFire = 0x800000, kNoShot = 0x1000000, kFlies = 0x2000000,
     kPathEnds = 0x4000000,
 };
@@ -99,6 +99,8 @@ std::optional<Character> Character::create(const original::LogicData& data, int 
     c.shootTime_ = o.f32(a5, 16);
     c.respawnTime_ = o.f32(a5, 17);
     c.canRespawn_ = o.u32(a5, 18) != 0;
+    // How often it may come back; 5 if the file does not say. Orig: EvilTwin.exe 0x0049B044, 0x0049B5A0
+    if (o.data.contains(fourcc("ap10"))) c.maxRespawns_ = int(o.u32(fourcc("ap10"), 0));
     c.wanderMode_ = int(o.u32(a5, 19));
     c.onSight_ = state(o.u32(a5, 20));
     c.afterHit_ = state(o.u32(a5, 21));
@@ -250,8 +252,12 @@ float Character::random() {
     return float(seed_ >> 8) / float(1 << 24);
 }
 
-// Orig: EvilTwin.exe 0x0049F9C0, 0x0049B360
+// Orig: EvilTwin.exe 0x0049F9C0 (the script; counts its returns anew), 0x0049B360
 void Character::activate() {
+    respawns_ = 0;
+    revive();
+}
+void Character::revive() {
     active_ = true;
     asleep_ = waiting_ = paused_ = false;
     life_ = fullLife_;
@@ -276,7 +282,7 @@ void Character::deactivate() {
 void Character::returnHome() {
     if (!active_ || waiting_ || life_ <= 0) return;
     const int life = life_;
-    activate();
+    revive();
     life_ = life;
 }
 
@@ -655,7 +661,7 @@ void Character::step(const Target& hero, const CollisionWorld& w, float dt) {
     if (flags2_ & kSleeps && !waiting_ && life_ > 0) {  // Orig: EvilTwin.exe 0x0049BA00
         if (!asleep_ && away > sleepDistance_) {
             const int life = life_;
-            activate();
+            revive();
             life_ = life;
             asleep_ = true;
         } else if (asleep_ && std::min(away, length(hero.feet - start_)) <= sleepDistance_) {
@@ -667,7 +673,10 @@ void Character::step(const Target& hero, const CollisionWorld& w, float dt) {
     if (paused_) { clipBefore_ = clipTime_; return; }
     time_ += dt;
     if (waiting_) {  // dead; comes back
-        if (time_ > respawnTime_) activate();
+        if (time_ > respawnTime_) {  // Orig: EvilTwin.exe 0x0049B5A0
+            if (flags2_ & kFewRespawns && respawns_ >= maxRespawns_) deactivate();
+            else ++respawns_, revive();
+        }
         return;
     }
     // The original counts from the last change of state, which one that keeps striking never lets pass.
@@ -721,7 +730,7 @@ void Character::step(const Target& hero, const CollisionWorld& w, float dt) {
         case Die: case DieFire: case DieShock:
             if (!finished()) break;
             if (!canRespawn_ || !respawn_) deactivate();
-            else { waiting_ = true; time_ = 0; }
+            else waiting_ = true;  // the time counts from the death, not from the end of the fall. Orig: 0x004A18F3
             break;
         case Hit: case HitFire: case HitShock: case Shocked:
             if (!finished()) break;
