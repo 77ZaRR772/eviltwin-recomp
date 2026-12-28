@@ -785,10 +785,16 @@ int run(int argc, char** argv) {
     std::filesystem::path dataDir = exeDir;
     if (const char* data = SDL_getenv("RECOMPLAUNCHER_DATA"); data && *data) dataDir = pathFromUtf8(data);
     if (std::error_code e; dataDir != exeDir) std::filesystem::create_directories(dataDir, e);
+    std::error_code old;  // the run before this one stays readable
+    std::filesystem::rename(dataDir / "eviltwin_modern.log", dataDir / "eviltwin_modern.previous.log", old);
     gLog.open(dataDir / "eviltwin_modern.log");
+    // Under a launcher the settings live with the saves: an update replaces the files of the release.
+    if (dataDir != exeDir)
+        for (const char* name : {"eviltwin_modern.ini", "config.ini"})
+            std::filesystem::copy_file(exeDir / name, dataDir / name, std::filesystem::copy_options::skip_existing, old);
     const Options opt = parseArgs(argc, argv);
     const bool demo = opt.demoFrames > 0;
-    Config cfg = loadConfig(exeDir);
+    Config cfg = loadConfig(dataDir);
     if (!demo) readOptions(dataDir, cfg.settings);
 
     Vfs vfs;
@@ -1544,7 +1550,7 @@ int run(int argc, char** argv) {
         if (demo) in = poseInput(opt.pose, frame);
         if (demo && opt.pose == "hurt" && frame == 20) stricken(player.position + directionFrom(player.facing, 0));
         if (in.reload) {
-            cfg = loadConfig(exeDir);
+            cfg = loadConfig(dataDir);
             readOptions(dataDir, cfg.settings);
             renderer.applySettings(cfg.settings.video);
             audio.applySettings(cfg.settings);

@@ -1,5 +1,7 @@
 # Evil Twin Modern
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 An unofficial native 64-bit Windows 11 port (C++20, SDL2, Direct3D 11) of *Evil Twin:
 Cyprien's Chronicles* (In Utero, 2001).
 
@@ -34,7 +36,7 @@ without it the game has subtitles only.
 
 Your own files are only read. If your folder already holds the installed game, step 2 is skipped.
 
-With [RecompLauncher](https://recomplauncher.com): add the game, choose disc 1 and, for the
+With [RecompLauncher](https://recomplauncher.com) (language, video and autosave can be set on the game's page there): add the game, choose disc 1 and, for the
 spoken dialogue, disc 2 (an image or a copied folder each). The launcher builds the game in its
 own folder; after that the discs are no longer needed.
 

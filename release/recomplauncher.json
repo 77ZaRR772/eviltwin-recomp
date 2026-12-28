@@ -8,20 +8,25 @@
       "id": "disc1",
       "role": "disc",
       "label": "Disc 1",
-      "help": "An image of disc 1 (.img, .iso, .bin), a folder with a copy of it, or the installed game.",
+      "help": "An image of disc 1 (.img, .iso, .bin) or a folder with a copy of it.",
       "formats": [
         {
           "type": "file",
           "extensions": [
             "img",
             "iso",
-            "bin"
+            "bin",
+            "cue"
           ]
         },
         {
           "type": "folder"
         }
-      ]
+      ],
+      "check": {
+        "iso9660": "data1.hdr",
+        "file": "data1.hdr"
+      }
     },
     {
       "id": "disc2",
@@ -35,13 +40,18 @@
           "extensions": [
             "img",
             "iso",
-            "bin"
+            "bin",
+            "cue"
           ]
         },
         {
           "type": "folder"
         }
-      ]
+      ],
+      "check": {
+        "iso9660": "data3.cab",
+        "file": "data3.cab"
+      }
     }
   ],
   "prepare": {
@@ -92,5 +102,231 @@
       "os": "Windows 10 or 11, 64-bit",
       "storage": "2 GB"
     }
-  }
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/eviltwin_options.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "language",
+      "label": "Language",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "English",
+          "set": {
+            "Options/Language": "Us"
+          }
+        },
+        {
+          "label": "Français",
+          "set": {
+            "Options/Language": "Fr"
+          }
+        },
+        {
+          "label": "Deutsch",
+          "set": {
+            "Options/Language": "De"
+          }
+        },
+        {
+          "label": "Italiano",
+          "set": {
+            "Options/Language": "It"
+          }
+        },
+        {
+          "label": "Español",
+          "set": {
+            "Options/Language": "Sp"
+          }
+        }
+      ],
+      "defaults": {
+        "Options/Language": "Us"
+      }
+    },
+    {
+      "id": "subtitles",
+      "label": "Subtitles",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Options/Subtitles": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Options/Subtitles": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "Options/Subtitles": "1"
+      }
+    },
+    {
+      "id": "autosave",
+      "label": "Autosave",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Options/Autosave": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Options/Autosave": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "Options/Autosave": "1"
+      }
+    },
+    {
+      "id": "compass",
+      "label": "Compass",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Options/CompassStrip": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Options/CompassStrip": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "Options/CompassStrip": "0"
+      }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Fullscreen",
+      "group": "Video",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Options/Fullscreen": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Options/Fullscreen": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "Options/Fullscreen": "1"
+      }
+    },
+    {
+      "id": "vsync",
+      "label": "VSync",
+      "group": "Video",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Options/VSync": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Options/VSync": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "Options/VSync": "1"
+      }
+    },
+    {
+      "id": "msaa",
+      "label": "Anti-aliasing (MSAA)",
+      "group": "Video",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "Options/MSAA": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "Options/MSAA": "2"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "Options/MSAA": "4"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "Options/MSAA": "8"
+          }
+        }
+      ],
+      "defaults": {
+        "Options/MSAA": "4"
+      }
+    },
+    {
+      "id": "smaa",
+      "label": "Edge smoothing (SMAA)",
+      "group": "Video",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Options/SMAA": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Options/SMAA": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "Options/SMAA": "1"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "logs",
+      "label": "Open Log Folder",
+      "open": "logs"
+    }
+  ]
 }

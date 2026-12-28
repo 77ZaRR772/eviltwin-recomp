@@ -35,4 +35,5 @@ Music
       JINGLE.mp3
       EN PLEIN CIEL.mp3
 
-Settings: eviltwin_modern.ini.  Problems: see eviltwin_modern.log.
+Settings: eviltwin_modern.ini.  Problems: see eviltwin_modern.log (and .previous.log).
+Under RecompLauncher these files are in the game's "recompdata" folder.

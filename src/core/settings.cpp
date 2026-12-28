@@ -158,12 +158,16 @@ void readOptions(const std::filesystem::path& folder, Settings& s) {
     v.height = i.integer("Options", "Height", v.height, 0, 16384);
     s.compass = i.boolean("Options", "CompassStrip", s.compass);  // not "Compass": it was on by itself once
     s.autosave = i.boolean("Options", "Autosave", s.autosave);
+    v.vsync = i.boolean("Options", "VSync", v.vsync);
+    s.language = i.text("Options", "Language", s.language);
+    s.subtitles = i.boolean("Options", "Subtitles", s.subtitles);
 }
 bool storeOptions(const std::filesystem::path& folder, const Settings& s) {
     std::ofstream out(folder / "eviltwin_options.ini", std::ios::binary | std::ios::trunc);
     const VideoSettings& v = s.video;
     out << "; set in the menu under Graphical Options\n[Options]\nMSAA = " << v.msaa << "\nSMAA = " << int(v.smaa) << "\nFullscreen = " << int(v.fullscreen)
-        << "\nWidth = " << v.width << "\nHeight = " << v.height << "\nCompassStrip = " << int(s.compass) << "\nAutosave = " << int(s.autosave) << "\n";
+        << "\nWidth = " << v.width << "\nHeight = " << v.height << "\nCompassStrip = " << int(s.compass) << "\nAutosave = " << int(s.autosave)
+        << "\nVSync = " << int(v.vsync) << "\nLanguage = " << s.language << "\nSubtitles = " << int(s.subtitles) << "\n";
     out.close();
     return bool(out);
 }
