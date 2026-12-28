@@ -18,6 +18,7 @@ files = {
     "config.ini": root / "config" / "config.ini",
     "recomplauncher.json": root / "release" / "recomplauncher.json",
     "README.txt": root / "release" / "README.txt",
+    "LICENSE.txt": root / "LICENSE",
     "licenses/SDL2.txt": sdl_license,
     "licenses/SMAA.txt": root / "third_party" / "smaa" / "LICENSE.txt",
     "licenses/zlib-puff.txt": root / "third_party" / "puff" / "puff.h",

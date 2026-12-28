@@ -175,3 +175,9 @@ and first 32 bytes of every game file. `scene_info <files>` checks levels.
 - `docs/`: what was found out about the file formats and the program
 - `tools/`: Ghidra export, entity table, comparison with the original x86 code
 - `third_party/`: minimp3, SMAA and puff, each with its licence
+
+## License
+
+The code of this port is under the [MIT license](LICENSE). The libraries in `third_party` keep
+their own licenses. The license covers nothing of the original game: not its files, its art in
+the screenshots or its name.
