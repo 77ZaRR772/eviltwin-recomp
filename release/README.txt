@@ -2,16 +2,29 @@ Evil Twin Modern
 ================
 An unofficial native Windows port of Evil Twin: Cyprien's Chronicles (In Utero, 2001).
 
-This download holds NO part of the game. You need your own copy of the original PC version,
-installed in a folder, or CD 1 (or its files): the program unpacks the game from it.
+This download holds NO part of the game. You need your own copy of the original PC version.
+
+What you need
+  - 64-bit Windows 10 or 11, and about 2 GB of free disk space.
+  - Your game files together in ONE folder. Any of these will do:
+      * images of the two discs (.img, .iso or .bin)
+      * the two discs copied out, each in its own folder
+      * the installed game (Default.sce next to NiveauxIles)
+    The discs themselves work too: choose the drive with disc 1.
+    Disc 2 holds the spoken dialogue; without it the game has subtitles only.
+
+Install
+  1. Unzip this download wherever you like.
+  2. Start eviltwin_modern.exe.
+  3. Step 1: choose the folder with your game files.
+  4. Step 2: choose where the game is to be built. A folder "Evil Twin" is made there.
+  5. Wait for the bar to fill. The game starts by itself; next time it starts right away.
+  Your own files are only read. If your folder holds the installed game, step 2 is skipped.
 
 With RecompLauncher
-  Add the game, then choose your installed game or CD 1.
-  For spoken dialogue also choose disc 2, or a copy of it.
-
-Without a launcher
-  Unzip anywhere and start eviltwin_modern.exe. If it does not find the game, it asks for
-  the folder. Point it at CD 1 and it unpacks the game into "game" next to itself.
+  Add the game, choose disc 1 and, for the spoken dialogue, disc 2 (an image or a copied
+  folder each). The launcher builds the game in its own folder; after that the discs are no
+  longer needed.
 
 Music
   Four tracks the levels ask for are not on the discs and not in this download. Without them

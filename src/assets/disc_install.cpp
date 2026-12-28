@@ -5,9 +5,11 @@
 #include <cstring>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <system_error>
 #include <vector>
 
+#include "assets/disc_image.h"
 #include "assets/find_game.h"
 
 extern "C" {
@@ -155,6 +157,8 @@ InstallResult installGame(const fs::path& disc, const fs::path& dest, const std:
     const std::uint32_t count = h.u32(table + 0x28);
     if (!count || count > h.bytes.size() / 0x57) return failed("data1.hdr is damaged");
     std::error_code e;
+    if (fs::exists(dest, e) && !isGameFolder(dest) && !(fs::is_directory(dest, e) && fs::is_empty(dest, e)))
+        return failed("the folder for the game already holds something else");
     fs::path partial = dest;
     partial += ".partial";
     fs::remove_all(partial, e);  // of an attempt that was broken off
@@ -195,10 +199,205 @@ InstallResult installGame(const fs::path& disc, const fs::path& dest, const std:
         ++r.files;
     }
     if (!isGameFolder(partial)) return failed(!r.damaged.empty() ? "the copy of the disc is too damaged" : "these cabinets do not hold the game");
-    fs::remove_all(dest, e);
+    fs::remove_all(dest, e);  // an earlier build, or an empty folder
     fs::rename(partial, dest, e);
     if (e) return failed("the unpacked game cannot be put in its place");
     if (progress) progress(1);
+    return r;
+}
+
+namespace {
+fs::path fromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
+std::vector<fs::path> listed(const fs::path& dir) {
+    std::vector<fs::path> out;
+    std::error_code e;
+    fs::directory_iterator i(dir, fs::directory_options::skip_permission_denied, e), end;
+    for (; !e && i != end; i.increment(e)) out.push_back(i->path());
+    std::sort(out.begin(), out.end());
+    return out;
+}
+// The folder "cines" with voices_* right in `dir`.
+fs::path voiceFolder(const fs::path& dir) {
+    const fs::path cines = entry(dir, "cines");
+    if (cines.empty()) return {};
+    std::error_code e;
+    for (const fs::path& p : listed(cines)) try {
+            if (lower(p.filename().string()).starts_with("voices_") && fs::is_directory(p, e)) return cines;
+        } catch (const std::exception&) {}
+    return {};
+}
+// Where on an image the cabinets lie ("" is the root), and is there a voice on it?
+std::optional<std::string> cabinetsOn(const DiscImage& disc) {
+    for (const DiscFile& f : disc.files())
+        if (const std::string p = lower(f.path); p.ends_with("data1.hdr") && (p.size() == 9 || p[p.size() - 10] == '/'))
+            for (const DiscFile& g : disc.files())
+                if (lower(g.path) == p.substr(0, p.size() - 9) + "data2.cab") return p.substr(0, p.size() - 9);
+    return std::nullopt;
+}
+// An installed game, file by file, into `dest`, which appears only when it is complete.
+InstallResult copyGame(const fs::path& from, const fs::path& dest, const std::function<void(float)>& progress) {
+    InstallResult r;
+    const auto failed = [&](const char* why) { r.error = why; return r; };
+    std::error_code e;
+    const fs::path source = fs::weakly_canonical(from, e), into = fs::weakly_canonical(dest, e);
+    if (const fs::path below = into.lexically_relative(source); !below.empty() && *below.begin() != "..")
+        return failed("the game cannot be built inside the folder it is copied from");
+    if (fs::exists(dest, e) && !(fs::is_directory(dest, e) && fs::is_empty(dest, e)))
+        return failed("the folder for the game already holds something else");
+    fs::path partial = dest;
+    partial += ".partial";
+    fs::remove_all(partial, e);
+    if (!fs::create_directories(partial, e) || e) return failed("the folder for the game cannot be made");
+    std::vector<fs::path> files;
+    for (fs::recursive_directory_iterator i(from, fs::directory_options::skip_permission_denied, e), end; !e && i != end; i.increment(e))
+        if (std::error_code other; i->is_regular_file(other)) files.push_back(i->path());
+        else if (i->is_directory(other)) fs::create_directories(partial / i->path().lexically_relative(from), other);
+    for (const fs::path& file : files) {
+        if (r.files % 64 == 0) progress(float(r.files) / float(files.size()));
+        const fs::path to = partial / file.lexically_relative(from);
+        fs::create_directories(to.parent_path(), e);
+        if (!fs::copy_file(file, to, e)) return failed("a file cannot be copied; is the disk full?");
+        ++r.files;
+    }
+    if (!isGameFolder(partial)) return failed("the installed game could not be copied");
+    fs::remove_all(dest, e);
+    fs::rename(partial, dest, e);
+    if (e) return failed("the copied game cannot be put in its place");
+    return r;
+}
+// "voices_en/…" for a spoken line, else empty.
+std::string voicePath(const std::string& path) {
+    const std::string p = lower(path);
+    const std::size_t at = p.find("cines/voices_");
+    return at == 0 || (at != std::string::npos && p[at - 1] == '/') ? path.substr(at + 6) : std::string();
+}
+}  // namespace
+
+fs::path buildSpot(const fs::path& dir) {
+    for (int n = 1;; ++n) {
+        const fs::path spot = dir / (n == 1 ? std::string("Evil Twin") : "Evil Twin " + std::to_string(n));
+        std::error_code e;
+        if (n >= 100 || !fs::exists(spot, e) || isGameFolder(spot) || (fs::is_directory(spot, e) && fs::is_empty(spot, e))) return spot;
+    }
+}
+
+bool hasVoices(const fs::path& gameDir) { return !voiceFolder(gameDir).empty(); }
+
+Discs findDiscs(const fs::path& chosen) {
+    Discs found;
+    std::vector<std::pair<fs::path, int>> folders{{chosen, 0}};
+    const auto image = [&](const fs::path& p) {
+        const std::string kind = lower(p.extension().string());
+        if (kind != ".iso" && kind != ".img" && kind != ".bin") return;
+        const auto disc = DiscImage::open(p);
+        if (!disc) return;
+        if (found.game.empty() && cabinetsOn(*disc)) found.game = p;
+        if (found.voices.empty() && std::any_of(disc->files().begin(), disc->files().end(), [](const DiscFile& f) { return !voicePath(f.path).empty(); }))
+            found.voices = p;
+    };
+    if (std::error_code e; fs::is_regular_file(chosen, e)) {  // one image was pointed out
+        image(chosen);
+        return found;
+    }
+    for (std::size_t k = 0; k < folders.size() && k < 500 && (found.game.empty() || found.voices.empty()); ++k) try {
+            const auto [dir, depth] = folders[k];
+            if (found.game.empty() && !entry(dir, "data1.hdr").empty() && !entry(dir, "data2.cab").empty()) found.game = dir;
+            if (found.voices.empty()) found.voices = voiceFolder(dir);
+            for (const fs::path& p : listed(dir)) {
+                std::error_code e;
+                if (fs::is_directory(p, e)) {
+                    if (depth < 2) folders.emplace_back(p, depth + 1);
+                    continue;
+                }
+                image(p);
+            }
+        } catch (const std::exception&) {}  // a name that cannot be read
+    if (std::error_code e; found.game.empty() && isGameFolder(chosen)) found.game = chosen;
+    return found;
+}
+
+InstallResult assembleGame(const Discs& discs, const fs::path& dest, const AssembleProgress& progress) {
+    InstallResult r;
+    std::error_code e;
+    const auto say = [&](float done, const char* what) { if (progress) progress(done, what); };
+    if (!isGameFolder(dest) && !discs.game.empty() && isGameFolder(discs.game)) {
+        r = copyGame(discs.game, dest, [&](float done) { say(0.85f * done, "Copying the installed game"); });
+        if (!r.error.empty()) return r;
+    }
+    if (!isGameFolder(dest)) {
+        if (discs.game.empty()) return r.error = "disc 1 was not found", r;
+        fs::path cabinets = discs.game, work = dest;
+        work += ".disc1";
+        float start = 0;
+        if (fs::is_regular_file(discs.game, e)) {  // an image: take the cabinets off it first
+            const auto disc = DiscImage::open(discs.game);
+            const auto where = disc ? cabinetsOn(*disc) : std::nullopt;
+            if (!where) return r.error = "the image of disc 1 cannot be read", r;
+            std::vector<const DiscFile*> wanted;
+            std::uint64_t total = 1, done = 0;
+            for (const DiscFile& f : disc->files()) {
+                const std::string p = lower(f.path);
+                if (!p.starts_with(*where)) continue;
+                const std::string name = p.substr(where->size());
+                if (name.find('/') == std::string::npos && name.starts_with("data") && (name.ends_with(".cab") || name == "data1.hdr"))
+                    wanted.push_back(&f), total += f.size;
+            }
+            fs::remove_all(work, e);
+            if (!fs::create_directories(work, e) || e) return r.error = "the folder for the game cannot be made", r;
+            for (const DiscFile* f : wanted) {
+                const std::string name = lower(f->path).substr(where->size());
+                if (!disc->extract(*f, work / name, [&](std::uint64_t n) { say(0.35f * float(done + n) / float(total), "Reading disc 1"); })) {
+                    fs::remove_all(work, e);
+                    return r.error = "disc 1 cannot be read, or the disk is full", r;
+                }
+                done += f->size;
+            }
+            cabinets = work, start = 0.35f;
+        }
+        r = installGame(cabinets, dest, [&](float done) { say(start + (0.85f - start) * done, "Unpacking the game"); });
+        fs::remove_all(work, e);
+        if (!r.error.empty()) return r;
+    }
+    if (!discs.voices.empty() && !hasVoices(dest)) {
+        const fs::path cines = entry(dest, "cines").empty() ? dest / "cines" : entry(dest, "cines");
+        const fs::path work = cines / "voices.partial";
+        fs::remove_all(work, e);
+        std::vector<std::pair<const DiscFile*, std::string>> onImage;
+        std::vector<std::pair<fs::path, fs::path>> loose;  // from, and where below "cines"
+        std::optional<DiscImage> disc;
+        if (fs::is_regular_file(discs.voices, e)) {
+            disc = DiscImage::open(discs.voices);
+            if (disc)
+                for (const DiscFile& f : disc->files())
+                    if (std::string p = voicePath(f.path); !p.empty()) onImage.emplace_back(&f, std::move(p));
+        } else {
+            for (const fs::path& folder : listed(discs.voices)) try {
+                    if (!lower(folder.filename().string()).starts_with("voices_")) continue;
+                    for (const auto& f : fs::recursive_directory_iterator(folder, fs::directory_options::skip_permission_denied, e))
+                        if (f.is_regular_file(e)) loose.emplace_back(f.path(), f.path().lexically_relative(discs.voices));
+                } catch (const std::exception&) {}
+        }
+        const std::size_t total = onImage.size() + loose.size();
+        std::size_t done = 0, good = 0;
+        const auto step = [&] { if (done++ % 32 == 0) say(0.85f + 0.15f * float(done) / float(total + 1), "Copying the voices from disc 2"); };
+        for (const auto& [f, path] : onImage) {
+            step();
+            const fs::path to = work / fromUtf8(path);
+            fs::create_directories(to.parent_path(), e);
+            good += disc->extract(*f, to);
+        }
+        for (const auto& [from, path] : loose) {
+            step();
+            const fs::path to = work / path;
+            fs::create_directories(to.parent_path(), e);
+            good += fs::copy_file(from, to, e);
+        }
+        // Half a set of voices is not put in place: then a next start tries again.
+        if (total && good == total)
+            for (const fs::path& folder : listed(work)) fs::rename(folder, cines / folder.filename(), e);
+        fs::remove_all(work, e);
+    }
+    say(1, "Ready");
     return r;
 }
 }  // namespace et

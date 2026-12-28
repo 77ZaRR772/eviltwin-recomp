@@ -7,6 +7,7 @@
 #include <fstream>
 #include <limits>
 
+#include "assets/disc_image.h"
 #include "assets/disc_install.h"
 #include "assets/find_game.h"
 #include "assets/vfs.h"
@@ -2797,6 +2798,61 @@ void testDeath() {
     CHECK(near(iris.triangles(0)[0][1][0], 10) && near(iris.triangles(0.5f)[0][1][0], 5) && near(iris.triangles(1)[0][2][1], 0));
 }
 
+// A raw CD image made by hand: the folder "cines/voices_en" with one line in it.
+static void testDiscImage() {
+    namespace fs = std::filesystem;
+    constexpr int kSector = 2352;
+    std::vector<std::uint8_t> img(std::size_t(kSector) * 24, 0);
+    const auto data = [&](int lba) { return img.data() + std::size_t(lba) * kSector + 16; };
+    const auto put = [](std::uint8_t* p, std::uint32_t v) { for (int k = 0; k < 4; ++k) p[k] = std::uint8_t(v >> (8 * k)); };
+    const auto record = [&](std::uint8_t*& at, const std::string& name, int lba, std::uint32_t size, bool folder) {
+        const std::size_t len = (33 + name.size() + 1) & ~std::size_t(1);
+        at[0] = std::uint8_t(len), put(at + 2, std::uint32_t(lba)), put(at + 10, size), at[25] = folder ? 2 : 0, at[32] = std::uint8_t(name.size());
+        std::memcpy(at + 33, name.data(), name.size());
+        at += len;
+    };
+    std::memcpy(data(16), "\1CD001", 6);
+    put(data(16) + 158, 18), put(data(16) + 166, 2048);
+    std::memcpy(data(17), "\xff" "CD001", 6);
+    std::uint8_t* at = data(18);
+    record(at, "CINES", 19, 2048, true);
+    at = data(19);
+    record(at, "VOICES_EN", 20, 2048, true);
+    at = data(20);
+    record(at, "A.WAV;1", 21, 5, false);
+    record(at, "..\\B;1", 21, 5, false);  // a name that would leave the folder
+    std::memcpy(data(21), "hello", 5);
+
+    const fs::path top = fs::temp_directory_path() / "et_disc_test";
+    fs::remove_all(top);
+    fs::create_directories(top / "discs" / "images");
+    std::ofstream(top / "discs" / "images" / "two.img", std::ios::binary).write(reinterpret_cast<const char*>(img.data()), std::streamsize(img.size()));
+    const auto disc = DiscImage::open(top / "discs" / "images" / "two.img");
+    CHECK(disc && disc->files().size() == 1 && disc->files()[0].path == "CINES/VOICES_EN/A.WAV");
+
+    const Discs found = findDiscs(top / "discs");
+    CHECK(found.game.empty() && found.voices.filename() == "two.img");
+    fs::create_directories(top / "game" / "NiveauxIles");
+    std::ofstream(top / "game" / "Default.sce") << "x";
+    CHECK(!hasVoices(top / "game"));
+    CHECK(assembleGame(found, top / "game").error.empty());
+    std::string said;
+    std::ifstream(top / "game" / "cines" / "VOICES_EN" / "A.WAV") >> said;
+    CHECK(said == "hello" && hasVoices(top / "game"));
+
+    // Where the game is built: never over something that is there already.
+    CHECK(buildSpot(top) == top / "Evil Twin");
+    fs::create_directories(top / "Evil Twin");
+    std::ofstream(top / "Evil Twin" / "mine.txt") << "x";
+    CHECK(buildSpot(top) == top / "Evil Twin 2");
+    CHECK(!installGame(top / "discs", top / "Evil Twin").error.empty() && fs::exists(top / "Evil Twin" / "mine.txt"));
+    // An installed game is copied, never moved, and never into itself.
+    CHECK(findDiscs(top / "game").game == top / "game");
+    CHECK(assembleGame({top / "game", {}}, top / "copy").error.empty() && isGameFolder(top / "copy") && isGameFolder(top / "game"));
+    CHECK(!assembleGame({top / "game", {}}, top / "game" / "inside").error.empty());
+    fs::remove_all(top);
+}
+
 static void testInstaller() {
     const auto sum = [](const std::string& s) {
         std::string hex;
@@ -2812,7 +2868,7 @@ static void testInstaller() {
 }
 
 int main() {
-    testInstaller(); testPlane(); testTraps(); testHeroEffects();
+    testInstaller(); testDiscImage(); testPlane(); testTraps(); testHeroEffects();
     testDeath(); testHardLanding(); testConfig(); testTiming(); testView(); testPlayer(); testCamera(); testCombat(); testLockOn(); testInvisibleWalls(); testExactHit();
     testOriginalFormats(); testOriginalMovement(); testMeshCollision(); testNarrowLedge();
     testHangRides(); testClimbing(); testCleft(); testMoves(); testSceneFormat(); testAnimation(); testLift(); testHurtAnimation(); testShotEffects(); testInventory(); testMenu(); testSaveSlots(); testFont(); testBounce(); testBonuses(); testFaces(); testHeads(); testFilms(); testFilmVoices(); testNet(); testLogic(); testMechanics(); testCharacter(); testBosses(); testScenario(); testSound(); testTrials(); testWords(); testVfs();

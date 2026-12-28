@@ -63,6 +63,7 @@ constexpr float kSkyDistance = 10000;  // metres; far enough for every sky
 
 struct Options {
     std::string gameDir, voicesDir, installTo, screenshot, level, record;
+    std::string disc1, disc2;  // what a launcher was given: an image or a folder for each
     bool prepare = false;  // unpack the game if it has to be, say how far that is, and end
     float yaw = 0, pitch = 0;  // demo camera offset, degrees
     float turn = 0, distance = 0;  // demo: hero relative to the camera, camera distance
@@ -86,6 +87,8 @@ Options parseArgs(int argc, char** argv) {
         else if (a == "--prepare") o.prepare = true;
         else if (a == "--voices") o.voicesDir = next();  // the second disc, or a copy of it
         else if (a.starts_with("--voices=")) o.voicesDir = a.substr(9);
+        else if (a.starts_with("--disc1=")) o.disc1 = a.substr(8);
+        else if (a.starts_with("--disc2=")) o.disc2 = a.substr(8);
         else if (a == "--level") o.level = next();
         else if (a == "--look") { o.yaw = float(std::atof(next().c_str())); o.pitch = float(std::atof(next().c_str())); }
         else if (a == "--at") {
@@ -673,14 +676,17 @@ std::string resolutionName(const VideoSettings& v) {
 }
 
 // Unpacking with a window that shows how far it is, for who started the program by itself.
-InstallResult installShown(const std::filesystem::path& disc, const std::filesystem::path& target) {
+// The game out of the discs into `target`, with a window that shows how far it is.
+InstallResult assembleShown(const Discs& discs, const std::filesystem::path& target) {
     SDL_Window* window = nullptr;
     SDL_Renderer* paint = nullptr;
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0)
-        window = SDL_CreateWindow("Evil Twin Modern - unpacking the game...", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 480, 80, 0);
+        window = SDL_CreateWindow("Evil Twin Modern", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 480, 80, 0);
     if (window) paint = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
-    const InstallResult r = installGame(disc, target, [&](float done) {
+    const char* shown = "";
+    const InstallResult r = assembleGame(discs, target, [&](float done, const char* what) {
         if (!paint) return;
+        if (std::strcmp(what, shown) != 0) SDL_SetWindowTitle(window, ("Evil Twin Modern - " + std::string(what) + "...").c_str()), shown = what;
         SDL_PumpEvents();
         SDL_SetRenderDrawColor(paint, 20, 16, 14, 255);
         SDL_RenderClear(paint);
@@ -694,13 +700,15 @@ InstallResult installShown(const std::filesystem::path& disc, const std::filesys
     return r;
 }
 
-// The game out of CD 1 into `target`, unless it stands there already. Empty if that fails.
-std::filesystem::path fromDisc(const std::filesystem::path& chosen, const std::filesystem::path& target) {
-    if (isGameFolder(target)) return target;
-    const std::filesystem::path disc = installDisc(chosen);
-    if (disc.empty()) return {};
-    logLine("unpacking the game from " + pathToUtf8(disc));
-    const InstallResult r = installShown(disc, target);
+// The game out of the discs under `chosen` into `target`, or `target` as it stands. Empty if that fails.
+std::filesystem::path fromDiscs(const std::filesystem::path& chosen, const std::filesystem::path& target) {
+    const bool there = isGameFolder(target);
+    if (there && hasVoices(target)) return target;
+    const Discs discs = findDiscs(chosen);
+    if (there && discs.voices.empty()) return target;
+    if (!there && discs.game.empty()) return {};
+    logLine("discs: " + pathToUtf8(discs.game) + " | " + pathToUtf8(discs.voices));
+    const InstallResult r = assembleShown(discs, target);
     for (const std::string& f : r.damaged) logLine("damaged on the disc, left out: " + f);
     if (!r.error.empty()) {
         logLine("unpacking failed: " + r.error);
@@ -710,39 +718,60 @@ std::filesystem::path fromDisc(const std::filesystem::path& chosen, const std::f
     return target;
 }
 
-// The step a launcher runs before the first start; it reads what is printed.
-int prepareGame(const std::filesystem::path& chosen, const std::filesystem::path& target) {
+// The step a launcher runs before the first start; it reads what is printed. It opens no window,
+// and a run without the discs is enough once the game stands in `target`.
+int prepareGame(const Options& opt, const std::filesystem::path& target) {
     const auto say = [](const std::string& line) { std::printf("%s\n", line.c_str()); std::fflush(stdout); };
-    if (isGameFolder(chosen) || isGameFolder(target)) return say("progress 1 Already installed"), 0;
-    const std::filesystem::path disc = installDisc(chosen);
-    if (disc.empty()) return say("wrong-input game This folder holds neither the installed game nor CD 1."), 1;
-    const InstallResult r = installGame(disc, target, [&](float done) { say("progress " + std::to_string(done) + " Unpacking the game"); });
+    const auto wrong = [&](const char* input, const std::string& why) { return say(std::string("wrong-input ") + input + " " + why), 1; };
+    const bool built = isGameFolder(target);
+    const std::string& first = opt.disc1.empty() ? opt.gameDir : opt.disc1;
+    Discs discs;
+    if (!(built && hasVoices(target))) {
+        if (!first.empty()) discs = findDiscs(pathFromUtf8(first));
+        if (!opt.disc2.empty()) {
+            discs.voices = findDiscs(pathFromUtf8(opt.disc2)).voices;
+            if (discs.voices.empty()) return wrong("disc2", "No spoken dialogue there. Choose disc 2, or leave this empty.");
+        }
+    }
+    if (!built && discs.game.empty()) return wrong("disc1", "Disc 1 of Evil Twin is not there. Choose its image, a copy of it, or the installed game.");
+    if (built && discs.voices.empty()) return say("progress 1 Already built"), 0;
+    const InstallResult r = assembleGame(discs, target, [&](float done, const char* what) { say("progress " + std::to_string(done) + " " + what); });
     for (const std::string& f : r.damaged) say("damaged on the disc, left out: " + f);
-    if (!r.error.empty()) return say("wrong-input game Unpacking failed: " + r.error + "."), 1;
+    if (!r.error.empty()) return say("Building the game failed: " + r.error + "."), 1;
     return 0;
 }
 
 // The folder of the original: as set, as chosen before, as found, or else as the player points out.
-std::filesystem::path gameFolder(const std::filesystem::path& exeDir, const std::string& set, const std::filesystem::path& target, bool ask) {
+std::filesystem::path gameFolder(const std::filesystem::path& exeDir, const std::filesystem::path& dataDir, const std::string& set, bool ask) {
     if (!set.empty() && !ask) return pathFromUtf8(set);
     if (!set.empty() && isGameFolder(pathFromUtf8(set))) return pathFromUtf8(set);
-    const std::filesystem::path memory = exeDir / "eviltwin_gamefolder.txt";
+    const std::filesystem::path memory = dataDir / "eviltwin_gamefolder.txt";
     std::string line;
     if (std::ifstream in(memory, std::ios::binary); in) std::getline(in, line);
     else if (std::ifstream old(exeDir / "eviltwin_spelmap.txt", std::ios::binary); old) std::getline(old, line);  // its name in earlier versions
     while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
     if (!line.empty() && isGameFolder(pathFromUtf8(line))) return pathFromUtf8(line);
-    std::filesystem::path found = findGame(likelyPlaces(exeDir));
+    // A new player is asked; a run without questions looks in the usual places.
+    std::filesystem::path found = findGame(ask ? std::vector<std::filesystem::path>{exeDir} : likelyPlaces(exeDir));
     while (found.empty() && ask) {
         const SDL_MessageBoxButtonData buttons[] = {{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit"}, {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Choose folder"}};
         const SDL_MessageBoxData box{SDL_MESSAGEBOX_INFORMATION, nullptr, "Evil Twin Modern",
-                                     "The original game was not found.\nChoose the folder that holds Default.sce and NiveauxIles,\nor CD 1 (or a copy of it) to unpack the game from.", 2, buttons, nullptr};
+                                     "Step 1 of 2: choose the folder with your Evil Twin discs.\n\nDisc images (.img, .iso, .bin), copied discs or the discs themselves will do,\nand so will a folder with the installed game.", 2, buttons, nullptr};
         int button = 0;
         if (SDL_ShowMessageBox(&box, &button) != 0 || button != 1) break;
-        const std::filesystem::path chosen = askFolder(L"Folder of the original game");
+        const std::filesystem::path chosen = askFolder(L"Step 1 of 2: the folder with your Evil Twin discs");
         if (chosen.empty()) continue;
-            found = findGame({chosen});
-            if (found.empty()) found = fromDisc(chosen, target);
+        found = findGame({chosen});  // installed already: it is played where it stands
+        if (!found.empty()) break;
+        if (findDiscs(chosen).game.empty()) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Evil Twin Modern", "Disc 1 of the game is not in that folder.", nullptr);
+            continue;
+        }
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Evil Twin Modern",
+                                 "Your discs were found.\n\nNow choose where the game is to be built. A folder \"Evil Twin\" is made in it;\nabout 2 GB must be free.", nullptr);
+        const std::filesystem::path where = askFolder(L"Step 2 of 2: where the game is to be built");
+        if (where.empty()) continue;
+        found = fromDiscs(chosen, buildSpot(where));
     }
     if (!found.empty()) std::ofstream(memory, std::ios::binary) << pathToUtf8(found);
     return found;
@@ -752,18 +781,27 @@ int run(int argc, char** argv) {
     char* base = SDL_GetBasePath();
     const std::filesystem::path exeDir = pathFromUtf8(base ? base : "");
     SDL_free(base);
-    gLog.open(exeDir / "eviltwin_modern.log");
+    // What the program writes stands next to it, or where a launcher wants it kept.
+    std::filesystem::path dataDir = exeDir;
+    if (const char* data = SDL_getenv("RECOMPLAUNCHER_DATA"); data && *data) dataDir = pathFromUtf8(data);
+    if (std::error_code e; dataDir != exeDir) std::filesystem::create_directories(dataDir, e);
+    gLog.open(dataDir / "eviltwin_modern.log");
     const Options opt = parseArgs(argc, argv);
     const bool demo = opt.demoFrames > 0;
     Config cfg = loadConfig(exeDir);
-    if (!demo) readOptions(exeDir, cfg.settings);
+    if (!demo) readOptions(dataDir, cfg.settings);
 
     Vfs vfs;
     const std::filesystem::path target = opt.installTo.empty() ? exeDir / "game" : pathFromUtf8(opt.installTo);
-    if (opt.prepare) return prepareGame(pathFromUtf8(opt.gameDir), target);
-    std::filesystem::path dir = !opt.gameDir.empty() ? pathFromUtf8(opt.gameDir) : gameFolder(exeDir, cfg.settings.gameDir, target, !demo);
-    if (!opt.gameDir.empty() && !isGameFolder(dir))  // CD 1 was pointed out
-        if (const auto unpacked = fromDisc(dir, target); !unpacked.empty()) dir = unpacked;
+    if (opt.prepare) try {
+            return prepareGame(opt, target);
+        } catch (const std::exception& e) {  // no message box in a run without a window
+            std::printf("Building the game failed: %s\n", e.what());
+            return 1;
+        }
+    std::filesystem::path dir = !opt.gameDir.empty() ? pathFromUtf8(opt.gameDir) : gameFolder(exeDir, dataDir, cfg.settings.gameDir, !demo);
+    if (!opt.gameDir.empty() && !isGameFolder(dir))  // the folder with the discs was pointed out
+        if (const auto unpacked = fromDiscs(dir, target); !unpacked.empty()) dir = unpacked;
     if (dir.empty()) {
         logLine("original game NOT found");
         if (demo) return 1;
@@ -776,7 +814,7 @@ int run(int argc, char** argv) {
             (vfs.exists("bin/fnx_core.dll") || vfs.exists("fnx_core.dll") ? ", original engine found"
                                                                           : ", original game NOT found (GameDir)"));
     if (opt.survey) {
-        writeSurvey(vfs, exeDir / "eviltwin_survey.txt");
+        writeSurvey(vfs, dataDir / "eviltwin_survey.txt");
         logLine("wrote eviltwin_survey.txt");
         return 0;
     }
@@ -787,8 +825,11 @@ int run(int argc, char** argv) {
     if (!opt.record.empty()) audio.record();
     // The music lies in "musics"; the levels name the files only.
     // Tracks that are not in the game's folder may lie in "musics" next to the program.
-    if (std::error_code ec; std::filesystem::is_directory(exeDir / "musics", ec))
-        logLine("extra music: " + std::to_string(vfs.add(exeDir / "musics", "musics")) + " files");
+    for (const std::filesystem::path& own : {exeDir / "musics", dataDir / "musics"}) {
+        if (std::error_code ec; std::filesystem::is_directory(own, ec))
+            logLine("extra music: " + std::to_string(vfs.add(own, "musics")) + " files");
+        if (dataDir == exeDir) break;
+    }
     std::map<std::string, std::string> soundFiles;
     vfs.forEach([&](const std::string& name, const std::filesystem::path&) {
         if (!name.ends_with(".mp3") && !name.ends_with(".wav")) return;
@@ -1142,7 +1183,7 @@ int run(int argc, char** argv) {
     };
     if (!demo) {
         std::vector<std::string> trouble;
-        slots.load(exeDir, cheats, trouble);
+        slots.load(dataDir, cheats, trouble);
         for (const std::string& w : trouble) logLine(w);
     }
     Menu menu;
@@ -1504,7 +1545,7 @@ int run(int argc, char** argv) {
         if (demo && opt.pose == "hurt" && frame == 20) stricken(player.position + directionFrom(player.facing, 0));
         if (in.reload) {
             cfg = loadConfig(exeDir);
-            readOptions(exeDir, cfg.settings);
+            readOptions(dataDir, cfg.settings);
             renderer.applySettings(cfg.settings.video);
             audio.applySettings(cfg.settings);
             logLine("settings reloaded");
@@ -1573,7 +1614,7 @@ int run(int argc, char** argv) {
                         }
                     }
                     renderer.applySettings(v);
-                    if (!demo && !storeOptions(exeDir, cfg.settings)) logLine("the options could not be saved");
+                    if (!demo && !storeOptions(dataDir, cfg.settings)) logLine("the options could not be saved");
                     break;
                 }
                 case Menu::Action::Save:

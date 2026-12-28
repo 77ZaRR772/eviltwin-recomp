@@ -2,27 +2,95 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Evil Twin Modern",
+  "repo": "tworth801/eviltwin-recomp",
   "inputs": [
     {
-      "id": "game",
-      "label": "Your own copy of Evil Twin (PC): the installed game, or CD 1 (or a folder with its files)",
-      "formats": [{ "type": "folder" }]
+      "id": "disc1",
+      "role": "disc",
+      "label": "Disc 1",
+      "help": "An image of disc 1 (.img, .iso, .bin), a folder with a copy of it, or the installed game.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "img",
+            "iso",
+            "bin"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ]
     },
     {
-      "id": "voices",
-      "label": "Disc 2, or a copy of it, for the spoken dialogue (optional)",
+      "id": "disc2",
+      "role": "disc",
       "optional": true,
-      "formats": [{ "type": "folder" }]
+      "label": "Disc 2 (spoken dialogue)",
+      "help": "An image of disc 2, or a folder with a copy of it. Without it the game has subtitles only.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "img",
+            "iso",
+            "bin"
+          ]
+        },
+        {
+          "type": "folder"
+        }
+      ]
     }
   ],
   "prepare": {
-    "program": ["eviltwin_modern.exe"],
-    "args": ["--prepare", "--game-dir", "{input:game}", "--install-to", "{data}/game"],
-    "label": "Reading your copy of the game"
+    "program": [
+      "eviltwin_modern.exe"
+    ],
+    "args": [
+      "--prepare",
+      "--disc1={input:disc1}",
+      "--disc2={input:disc2}",
+      "--install-to",
+      "{data}/game"
+    ],
+    "label": "Building the game from your discs",
+    "done": [
+      "{data}/game/Default.sce"
+    ],
+    "keeps_copy": true
   },
   "start": {
-    "program": ["eviltwin_modern.exe"],
-    "args": ["--game-dir", "{input:game}", "--install-to", "{data}/game", "--voices={input:voices}"]
+    "program": [
+      "eviltwin_modern.exe"
+    ],
+    "args": [
+      "--game-dir",
+      "{data}/game"
+    ],
+    "opens": "game"
   },
-  "saves": ["{install}/eviltwin_save*.ini", "{install}/eviltwin_options.ini"]
+  "folders": {
+    "game": [
+      {
+        "path": "{data}/game"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}"
+      }
+    ]
+  },
+  "saves": [
+    "{data}/eviltwin_save*.ini",
+    "{data}/eviltwin_options.ini"
+  ],
+  "system": {
+    "minimum": {
+      "os": "Windows 10 or 11, 64-bit",
+      "storage": "2 GB"
+    }
+  }
 }

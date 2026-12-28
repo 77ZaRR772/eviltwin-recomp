@@ -10,12 +10,33 @@ It is a fan project, not made or approved by the makers or the publisher of the 
 
 ## Playing
 
-Download the zip from the releases, unzip it and start `eviltwin_modern.exe`. It looks for
-the installed game and otherwise asks for a folder: the installed game, or CD 1 (or a folder
-with its files), out of which it unpacks the game once. For spoken dialogue it looks for the
-`cines/voices_*` folders of CD 2.
+### What you need
 
-With [RecompLauncher](https://recomplauncher.com): add the game and point out your copy.
+- A 64-bit Windows 10 or 11 PC, and about 2 GB of free disk space.
+- **Your own copy of the game** (PC version), put together in **one folder**. Any of these will do:
+
+| In your folder | Example |
+|--|--|
+| Images of the two discs (`.img`, `.iso` or `.bin`) | `disc1.img`, `disc2.img` |
+| The two discs copied out, each in its own folder | `cd1\data1.hdr`, `cd2\cines\...` |
+| The installed game | `Default.sce` next to `NiveauxIles` |
+
+The discs themselves work too: choose the drive with disc 1. Disc 2 holds the spoken dialogue;
+without it the game has subtitles only.
+
+### Install
+
+1. Download `EvilTwinModern-…-Windows-x64.zip` from the releases and unzip it wherever you like.
+2. Start `eviltwin_modern.exe`.
+3. **Step 1:** choose the folder with your game files.
+4. **Step 2:** choose where the game is to be built. A folder `Evil Twin` is made there.
+5. Wait for the bar to fill. The game starts by itself; next time it starts right away.
+
+Your own files are only read. If your folder already holds the installed game, step 2 is skipped.
+
+With [RecompLauncher](https://recomplauncher.com): add the game, choose disc 1 and, for the
+spoken dialogue, disc 2 (an image or a copied folder each). The launcher builds the game in its
+own folder; after that the discs are no longer needed.
 
 ### Music tracks you can add yourself
 

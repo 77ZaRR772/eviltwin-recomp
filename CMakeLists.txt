@@ -17,7 +17,7 @@ endif()
 add_library(et_core STATIC
   src/original/fourxm.cpp
   src/core/ini.cpp src/core/settings.cpp src/core/mixer.cpp
-  src/assets/vfs.cpp src/assets/find_game.cpp src/assets/disc_install.cpp third_party/puff/puff.c
+  src/assets/vfs.cpp src/assets/find_game.cpp src/assets/disc_install.cpp src/assets/disc_image.cpp third_party/puff/puff.c
   src/original/bfile.cpp src/original/bracket_config.cpp
   src/original/chunk.cpp src/original/scene.cpp src/original/animation.cpp src/original/font.cpp src/original/logic.cpp src/original/film.cpp src/original/face.cpp src/original/scenario.cpp src/original/sound.cpp
   src/game/collision.cpp src/game/triangle_mesh.cpp src/game/level.cpp src/game/logic.cpp src/game/logic_film.cpp src/game/face.cpp src/game/particles.cpp src/game/bolts.cpp src/game/shadows.cpp src/game/shot_effects.cpp
@@ -47,6 +47,13 @@ target_compile_definitions(et_tests PRIVATE ET_CONFIG_DIR="${CMAKE_SOURCE_DIR}/c
 add_test(NAME et_tests COMMAND et_tests)
 
 if(WIN32)
+# The program must not carry the folders of the machine it was built on.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  add_compile_options(-ffile-prefix-map=${CMAKE_BINARY_DIR}=build -ffile-prefix-map=${CMAKE_SOURCE_DIR}=.)
+  if(FETCHCONTENT_SOURCE_DIR_SDL2)
+    add_compile_options(-ffile-prefix-map=${FETCHCONTENT_SOURCE_DIR_SDL2}=SDL2)
+  endif()
+endif()
   include(FetchContent)
   set(SDL_SHARED OFF CACHE BOOL "" FORCE)
   set(SDL_STATIC ON CACHE BOOL "" FORCE)
