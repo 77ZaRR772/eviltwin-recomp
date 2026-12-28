@@ -556,6 +556,34 @@ static CollisionWorld wallWorld() {
     w.mesh = std::make_shared<TriangleMesh>(v, t, climb);
     return w;
 }
+// Two faces too steep to stand on that meet: a cleft, as between a trunk and a rock.
+static void testCleft() {
+    std::vector<Vec3> v;
+    std::vector<std::array<std::uint32_t, 3>> t;
+    for (const float side : {-1.0f, 1.0f}) {
+        const auto n = std::uint32_t(v.size());
+        for (Vec3 p : {Vec3{0, -3, 0}, Vec3{side * 1.5f, -3, 3}, Vec3{side * 1.5f, 3, 3}, Vec3{0, 3, 0}}) v.push_back(p);
+        t.push_back({n, n + 1, n + 2});
+        t.push_back({n, n + 2, n + 3});
+    }
+    CollisionWorld w;
+    w.mesh = std::make_shared<TriangleMesh>(v, t, Surfaces(t.size(), 0));
+    const PhysicsSettings s;
+    Player p;
+    p.teleport({0.05f, 0, 2});
+    PlayerInput in;
+    for (int i = 0; i < 360; ++i) p.step(in, s, w, 1 / 120.0f);
+    CHECK(std::fabs(p.velocity.z) < 3);  // does not keep on "falling" while he hangs there
+    const float rest = p.position.z;
+    float highest = rest;
+    for (int i = 0; i < 240; ++i) {
+        in.jumpPressed = in.jumpHeld = i == 60;
+        p.step(in, s, w, 1 / 120.0f);
+        highest = std::max(highest, p.position.z);
+    }
+    CHECK(highest > rest + 0.5f);  // and can jump out of it
+}
+
 static void testClimbing() {
     using State = Player::State;
     const CollisionWorld w = wallWorld();
@@ -2787,7 +2815,7 @@ int main() {
     testInstaller(); testPlane(); testTraps(); testHeroEffects();
     testDeath(); testHardLanding(); testConfig(); testTiming(); testView(); testPlayer(); testCamera(); testCombat(); testLockOn(); testInvisibleWalls(); testExactHit();
     testOriginalFormats(); testOriginalMovement(); testMeshCollision(); testNarrowLedge();
-    testHangRides(); testClimbing(); testMoves(); testSceneFormat(); testAnimation(); testLift(); testHurtAnimation(); testShotEffects(); testInventory(); testMenu(); testSaveSlots(); testFont(); testBounce(); testBonuses(); testFaces(); testHeads(); testFilms(); testFilmVoices(); testNet(); testLogic(); testMechanics(); testCharacter(); testBosses(); testScenario(); testSound(); testTrials(); testWords(); testVfs();
+    testHangRides(); testClimbing(); testCleft(); testMoves(); testSceneFormat(); testAnimation(); testLift(); testHurtAnimation(); testShotEffects(); testInventory(); testMenu(); testSaveSlots(); testFont(); testBounce(); testBonuses(); testFaces(); testHeads(); testFilms(); testFilmVoices(); testNet(); testLogic(); testMechanics(); testCharacter(); testBosses(); testScenario(); testSound(); testTrials(); testWords(); testVfs();
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures != 0;
 }

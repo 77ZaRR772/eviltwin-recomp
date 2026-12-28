@@ -302,6 +302,17 @@ void Player::moveMesh(const CollisionWorld& w, const PlayerInput& in, const Phys
             velocity.z = std::max(velocity.z, -2.0f);
             hit.ground = false;
         }
+    // Wedged between a wall and a rock, or in the fork of a tree: none of it is a floor, yet he
+    // does not come down. Without this he stays there "falling", faster and faster, unable to jump.
+    const bool heldUp = dz <= 0 && !hit.ground && p.z - position.z > 0.25f * dz;
+    held_ = heldUp && velocity.z < -1 ? held_ + dt : 0;
+    wedged_ = heldUp && (wedged_ || held_ > 0.1f);
+    if (wedged_) {
+        hit.ground = true;
+        hit.groundNormal = {0, 0, 1};
+        slip_ = 0;
+        velocity.z = 0;
+    }
     position = p;
 
     if (hit.wall) {

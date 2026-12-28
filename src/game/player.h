@@ -74,6 +74,8 @@ private:
     int cuts_ = 2;
     Vec3 off_{};     // away from the narrow strip that he slides off
     float slip_ = 0;
+    float held_ = 0;     // how long he has been falling without coming down
+    bool wedged_ = false;  // stuck between faces too steep to stand on: they count as a floor
     float coyote_ = 0, buffer_ = 0, contact_ = 0, regrab_ = 0, climb_ = 0;
     float stepOffset_ = 0, previousStepOffset_ = 0;  // hides the jolt of stair steps
     int platform_ = -1, jumps_ = 0;
