@@ -1,0 +1,28 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Evil Twin Modern",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your own copy of Evil Twin (PC): the installed game, or CD 1 (or a folder with its files)",
+      "formats": [{ "type": "folder" }]
+    },
+    {
+      "id": "voices",
+      "label": "Disc 2, or a copy of it, for the spoken dialogue (optional)",
+      "optional": true,
+      "formats": [{ "type": "folder" }]
+    }
+  ],
+  "prepare": {
+    "program": ["eviltwin_modern.exe"],
+    "args": ["--prepare", "--game-dir", "{input:game}", "--install-to", "{data}/game"],
+    "label": "Reading your copy of the game"
+  },
+  "start": {
+    "program": ["eviltwin_modern.exe"],
+    "args": ["--game-dir", "{input:game}", "--install-to", "{data}/game", "--voices={input:voices}"]
+  },
+  "saves": ["{install}/eviltwin_save*.ini", "{install}/eviltwin_options.ini"]
+}

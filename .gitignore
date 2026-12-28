@@ -1,0 +1,20 @@
+build*/
+out/
+*.log
+# Nooit originele spelbestanden committen:
+/game/
+*.exe
+*.dll
+*.4x*
+*.sav
+# Nothing of the original game, whatever it is called:
+*.scn
+*.Scn
+*.sco
+*.bin
+*.cab
+*.hdr
+*.mp3
+*.img
+*.iso
+/musics/
