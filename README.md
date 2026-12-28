@@ -10,6 +10,17 @@ of the original. You need your own copy of the PC version.
 
 It is a fan project, not made or approved by the makers or the publisher of the game.
 
+## Screenshots
+
+| | |
+|--|--|
+| ![The main menu](docs/screenshots/menu.jpg) | ![A conversation in the village](docs/screenshots/village.jpg) |
+| ![Cyprien meets a friend](docs/screenshots/garden.jpg) | ![The classroom](docs/screenshots/class.jpg) |
+
+![The great root](docs/screenshots/root.jpg)
+
+Taken in this port on a player's own copy. The game and its art belong to their owners.
+
 ## Playing
 
 ### What you need
