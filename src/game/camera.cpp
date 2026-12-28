@@ -29,7 +29,13 @@ void OrbitCamera::face(Vec3 from, Vec3 at, const CameraSettings& s, bool aiming,
     pitch += (want - pitch) * k;
 }
 
-void OrbitCamera::follow(Vec3 feet, const CameraSettings& s, const CollisionWorld& w, bool aiming, float dt) {
+void OrbitCamera::within(float heading, float most, float dt) {
+    const float off = std::remainder(yaw - heading, 2 * kPi);
+    if (std::fabs(off) <= most) return;
+    yaw = std::remainder(yaw - (off - std::copysign(most, off)) * expBlend(9.0f, dt), 2 * kPi);
+}
+
+void OrbitCamera::follow(Vec3 feet, const CameraSettings& s, const CollisionWorld& w, bool aiming, float dt, float closest) {
     aim_ += ((aiming ? 1.0f : 0.0f) - aim_) * expBlend(14.0f, dt);
     fovScale = lerp(1.0f, s.aimFovScale, aim_);
     forward = directionFrom(yaw, pitch);
@@ -47,7 +53,7 @@ void OrbitCamera::follow(Vec3 feet, const CameraSettings& s, const CollisionWorl
     // A wider probe starts pulling in before the wall is reached, so corners and
     // pillars give a glide instead of a pop. The hard limit prevents clipping.
     const float soft = w.cast(pivot, -forward, wanted, s.collisionRadius * 3).distance;
-    const float goal = std::min(hard, soft);
+    const float goal = std::max(std::min(hard, soft), std::min(hard, closest));
     distance += (goal - distance) * expBlend(goal < distance ? s.easeInRate : s.easeOutRate, dt);
     distance = std::min(distance, hard);
     eye = pivot - forward * distance;

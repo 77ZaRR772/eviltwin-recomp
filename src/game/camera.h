@@ -21,7 +21,10 @@ public:
 
     void look(const LookInput& in, const CameraSettings& s, bool aiming, float dt);
     void face(Vec3 from, Vec3 at, const CameraSettings& s, bool aiming, float dt);  // turns to it
-    void follow(Vec3 feet, const CameraSettings& s, const CollisionWorld& w, bool aiming, float dt);
+    // `closest`: walls nearby do not pull it in further than this, unless they are in the way.
+    void follow(Vec3 feet, const CameraSettings& s, const CollisionWorld& w, bool aiming, float dt, float closest = 0);
+    // Turns it, if needed, so that it looks within `most` radians of this heading.
+    void within(float heading, float most, float dt);
 
 private:
     float aim_ = 0;

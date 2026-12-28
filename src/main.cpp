@@ -2278,7 +2278,12 @@ int run(int argc, char** argv) {
         if (hasSnipe(inventory, cheats)) lens.aimFovScale *= 0.4f;
         Vec3 watched = feet;
         if (level && level->logic.ball() >= 0) watched = level->logic.characters[std::size_t(level->logic.ball())].position() * kMetresPerUnit;
-        if (death.way() != HeroDeath::Way::Fall) camera.follow(watched, lens, cameraWorld, in.aimHeld, viewDt);  // own choice: does not fall with him
+        // On a wall or a ledge the wall is right in front of him: the camera stays on his side of it
+        // and keeps its distance, or it would end up in his head.
+        const bool clings = player.held() && !(level && level->logic.ball() >= 0);
+        if (clings) camera.within(player.facing, radians(70), viewDt);
+        const Vec3 off = clings ? directionFrom(player.facing, 0) * -0.4f : Vec3{};
+        if (death.way() != HeroDeath::Way::Fall) camera.follow(watched + off, lens, cameraWorld, in.aimHeld, viewDt, clings ? 2.5f : 0.0f);  // own choice: does not fall with him
         SoundSet::Listener ears = listener();
         if (const int c = level ? level->logic.camera() : -1; c >= 0) {
             const Mat4& m = level->scene.nodes[std::size_t(c)].world;

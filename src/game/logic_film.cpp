@@ -777,8 +777,23 @@ bool Logic::poseHero(original::Scene& hero, float alpha) const {
     if (shows_.empty()) return false;
     bool any = false;
     original::Pose p;
+    // While a film walks him along a path, his standing and talking clips ("ACY...") must not
+    // hide his own walk, or he glides over the ground.
+    bool walking = false;
+    int standing = -1;  // in clips_
+    for (const auto& f : shows_)
+        for (std::size_t i = 0; i < f->film->players.size(); ++i) {
+            const Film::Player& who = f->film->players[i];
+            if (f->actors[i].who != Show::Actor::Hero) continue;
+            if (who.idle >= 0) standing = f->tools[std::size_t(who.idle)].clip;
+            for (const int k : who.tools) {
+                const Show::Tool& s = f->tools[std::size_t(k)];
+                walking |= f->film->tools[std::size_t(k)].kind == Film::Kind::Movement && s.next >= 0 && !s.paused;
+            }
+        }
     for (const Track& t : tracks_) {
         if (!t.hero || !t.posed || t.clip < 0) continue;
+        if (walking && (t.clip == standing || clips_[std::size_t(t.clip)].clip.name.find("ACY") != std::string::npos)) continue;
         t.set.sample(clips_[std::size_t(t.clip)].clip.animation, lerp(t.previous, t.frame, alpha), p);
         t.binding.apply(p, hero);
         any = true;
